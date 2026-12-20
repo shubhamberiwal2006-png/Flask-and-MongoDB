@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from pymongo.errors import PyMongoError
 
-from app import app, registrations
+from app import app, configure_terminal, registrations
 
 
 def verify():
@@ -56,4 +56,5 @@ if __name__ == "__main__":
     parser.add_argument("--submit-sample", action="store_true", required=True,
                         help="Insert one sample registration and leave it available for inspection.")
     parser.parse_args()
+    configure_terminal(app)
     verify()

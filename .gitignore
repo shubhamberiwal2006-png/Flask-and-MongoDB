@@ -9,3 +9,5 @@ __pycache__/
 instance/
 *.log
 .DS_Store
+atlas.local
+atlas_check.json

@@ -4,9 +4,13 @@ import json
 import os
 import re
 import secrets
+import sys
+import warnings
 from datetime import datetime, timezone
 from functools import lru_cache
+from getpass import GetPassWarning, getpass
 from pathlib import Path
+from urllib.parse import quote_plus, urlsplit
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
@@ -15,6 +19,37 @@ from pymongo.errors import PyMongoError
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
+
+
+def configure_terminal(app):
+    """Read a password only in the terminal, never at import or inside a request."""
+    template_path = ROOT / "atlas.local"
+    uri = app.config["MONGODB_URI"]
+    if not uri and template_path.is_file():
+        uri = template_path.read_text(encoding="utf-8").strip()
+    if not uri:
+        return
+    if "<db_password>" in uri:
+        if not sys.stdin.isatty():
+            raise SystemExit("Run in a terminal or set MONGODB_URI privately.")
+        parts = urlsplit(uri)
+        if (parts.scheme != "mongodb+srv" or not parts.hostname
+                or not parts.hostname.endswith(".mongodb.net")
+                or parts.password != "<db_password>" or uri.count("<db_password>") != 1):
+            raise SystemExit("Check the Atlas driver URI template.")
+        print("MongoDB Atlas host:", parts.hostname)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", GetPassWarning)
+            try:
+                password = getpass("Database password (hidden, Enter to skip): ")
+            except (EOFError, KeyboardInterrupt, GetPassWarning):
+                raise SystemExit("Password entry cancelled.") from None
+        if not password:
+            app.config["MONGODB_URI"] = ""
+            print("Database disabled. The form and /api are available for preview.")
+            return
+        uri = uri.replace("<db_password>", quote_plus(password))
+    app.config["MONGODB_URI"] = uri
 
 
 def read_workshops(path):
@@ -62,7 +97,8 @@ def validate(values, choices):
     return None
 
 
-def create_app(config=None):
+def create_app(config=None, *, collection=None):
+    """Use PyMongo by default or a connected collection supplied by the caller."""
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
@@ -115,10 +151,11 @@ def create_app(config=None):
             "workshop": values["workshop"],
             "submitted_at": datetime.now(timezone.utc),
         }
-        if not app.config["MONGODB_URI"]:
+        if collection is None and not app.config["MONGODB_URI"]:
             return form("Database not configured. Set MONGODB_URI and restart Flask.", 503)
         try:
-            result = registrations(app).insert_one(record)
+            target = registrations(app) if collection is None else collection
+            result = target.insert_one(record)
             if not result.acknowledged:
                 return form("The database did not confirm your registration.", 503)
         except (PyMongoError, ValueError, TypeError) as exc:
@@ -143,4 +180,5 @@ def create_app(config=None):
 app = create_app()
 
 if __name__ == "__main__":
+    configure_terminal(app)
     app.run(host="127.0.0.1", port=5000, debug=False)

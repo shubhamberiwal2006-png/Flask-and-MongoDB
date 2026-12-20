@@ -2,7 +2,19 @@
 
 Stackroom is a small DevOps workshop registration app. Flask reads three workshops from `data/workshops.json`. The form uses the same file, so a change to the list appears in both places on the next request. PyMongo saves each registration in MongoDB.
 
-## Run the project
+## Quick start in the extracted assignment folder
+
+Open a terminal in the folder containing `app.py` and run the following command on Linux.
+
+```bash
+bash run.sh
+```
+
+The launcher creates a Python virtual environment and installs the packages on the first run. The assignment ZIP includes an `atlas.local` URI template with the cluster address and database username. Check the displayed hostname, then enter the **database password** at the hidden prompt. Use the original password, including any special characters. The app encodes it in memory. Press Enter with an empty password to preview the page and API without saving.
+
+Visit [the registration form](http://127.0.0.1:5000/). Use **Ctrl+C** to stop the server. For a separate database check, `bash run.sh --verify` submits one new test registration and reads it back. Run `bash run.sh --test` for the offline unit tests. The public repository omits the personal template. Use the manual setup below for a different account.
+
+## Manual setup for a new clone
 
 Use Python 3.12 and a terminal in the project folder. These commands work in Bash on Linux.
 
@@ -61,6 +73,6 @@ To check validation, enter `riya.example.com` as the email. Correct it to `riya@
 
 ## Test environment
 
-The browser run and insert check used a local MongoDB 7.0.24 server. A live Atlas write still requires a configured Atlas connection. The submission ZIP includes the Word report, screenshots and command output.
+The direct PyMongo tests ran against local MongoDB 7.0.24. A separate browser submission used the Flask app with a collection adapter connected to MongoDB Atlas. Atlas stored the test record and returned the same ID when queried by email. The submission ZIP includes the Word report, screenshots and `atlas_check.json` with that result. The password-based PyMongo login to Atlas can be checked from the authorized computer with `bash run.sh --verify`.
 
 [PyMongo connection guide](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/connect/connection-targets/) · [GitHub repository](https://github.com/shubhamberiwal2006-png/Flask-and-MongoDB)
